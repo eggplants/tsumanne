@@ -21,7 +21,7 @@ jobs:
     - run: mise run lint
     - run: mise run test
     - if: github.ref_type == 'tag'
-      uses: rubygems/release-gem@7f9650160c1a4e7989fdc9855807bdbd421d8b6b # v1.4.1
+      uses: rubygems/release-gem@2654a0fe0dc39725c07fe84d7fe863a084f2424e # v1.5.0
     - id: create_release
       if: github.ref_type == 'tag'
       uses: actions/create-release@0cb9c9b65d5d1901c1f53e5e66eaf4afd303e70e # v1.1.4
