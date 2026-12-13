@@ -97,9 +97,9 @@ jobs:
           format: dwarfs
 
     env:
-      TEBAKO_VERSION: v2.8.27
-      TEBAKO_RUBY: 4.0.7
-      TEBAKO_RUNTIME: 0.17.1
+      TEBAKO_VERSION: v2.8.103
+      TEBAKO_RUBY: 4.0.9
+      TEBAKO_RUNTIME: 0.17.23
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
