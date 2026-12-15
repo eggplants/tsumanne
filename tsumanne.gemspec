@@ -31,6 +31,8 @@ Gem::Specification.new do |spec|
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
+  # https://github.com/segiddins/protobug/issues/333
+  spec.add_development_dependency "json", "< 3"
   spec.add_development_dependency "mdl", "~> 0.12"
 
   spec.add_development_dependency "rake", "~> 13.0"
