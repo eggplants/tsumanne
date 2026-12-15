@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    tsumanne (0.1.1)
+    tsumanne (1.0.0)
 
 GEM
   remote: https://rubygems.org/
