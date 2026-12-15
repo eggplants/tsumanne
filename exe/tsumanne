@@ -1,8 +1,7 @@
 #! /usr/bin/env ruby
-# typed: strict
 # frozen_string_literal: true
 
-require "sorbet-runtime"
+# The gem's executable. main.rb at the repository root is the same entry point for Spinel.
 
 require_relative "../lib/tsumanne/cli"
 

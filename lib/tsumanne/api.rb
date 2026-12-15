@@ -1,12 +1,10 @@
-# typed: strict
-
 # frozen_string_literal: true
 
 require "net/http"
+# MRI's net/http loads openssl by itself for an https URI; Spinel's needs it required up front.
+require "openssl"
 require "uri"
 require "json"
-
-require "sorbet-runtime"
 
 require_relative "models/get_threads"
 require_relative "models/search_thread_from_uri"
@@ -17,17 +15,15 @@ require_relative "models/register_thread"
 module Tsumanne
   # Client for the tsumanne.net endpoints of a single board.
   class API
-    extend T::Sig
-
-    sig { returns(String) }
+    # The board's identifier in the site's paths (`si` for `:img`).
     attr_reader :board_id
 
-    sig { params(board_id: Symbol).void }
+    # `board_id` is one of the keys of BOARD_IDS. Any other value raises TypeError, as it did when
+    # sorbet-runtime checked it.
     def initialize(board_id:)
-      @board_id = T.let(T.must(BOARD_IDS[board_id]), String)
+      @board_id = BOARD_IDS.fetch(board_id) { raise TypeError, "unknown board: #{board_id.inspect}" }
     end
 
-    sig { params(index: String, page: Integer).returns(GetThreadsResponse) }
     def get_threads(index: "all", page: 1)
       # https://tsumanne.net/si/all/1
       # https://tsumanne.net/si/hoge/1
@@ -38,7 +34,6 @@ module Tsumanne
     #
     # `mht.php` used to answer with JSON pointing at a gzipped MHTML file; it now redirects straight
     # to a single self-contained HTML document, so no MHTML parsing is involved anymore.
-    sig { params(thread_id: String).returns(String) }
     def get_thread_mht(thread_id)
       # https://tsumanne.net/si/mht.php?id=129691 -> 302 ./mhttmp/86279902.html
       uri = join_paths(BASE_URL, [@board_id, "mht.php"])
@@ -46,19 +41,18 @@ module Tsumanne
       res = Net::HTTP.get_response(uri)
       raise Error, "thread #{thread_id} is not archived (HTTP #{res.code})" unless res.is_a?(Net::HTTPRedirection)
 
-      T.must(Net::HTTP.get(URI.join(uri, res["location"])))
+      Net::HTTP.get(URI.join(uri, res["location"]))
     end
 
-    sig { params(thread_path: String).returns(T.nilable(String)) }
+    # Returns nil when `thread_path` is not of the form `YYYY/MM/DD/<thread id>`.
     def get_thread_from_path(thread_path)
       # https://tsumanne.net/si/data/2023/08/30/8883354/
       match_data = %r{^\d{4}/\d{2}/\d{2}/(?<thread_id>\d+)$}.match(thread_path)
       return if match_data.nil?
 
-      get_thread_mht(T.must(match_data[:thread_id]))
+      get_thread_mht(match_data[:thread_id])
     end
 
-    sig { params(uri: URI).returns(SearchThreadFromUriResponse) }
     def search_thread_from_uri(uri)
       # https://tsumanne.net/si/indexes.php?format=json&w=...&sbmt=URL
       # https://tsumanne.net/si/indexes.php?format=json&w=https%3A%2F%2Fimg.2chan.net%2Fb%2Fres%2F86279902.htm&sbmt=URL
@@ -67,7 +61,6 @@ module Tsumanne
       )
     end
 
-    sig { params(keyword: T.nilable(String), order: Symbol, page: Integer).returns(SearchIndexesResponse) }
     def search_indexes(keyword: nil, order: :newer, page: 1)
       # https://tsumanne.net/si/indexes.php?format=json&w=&sbmt=%E2%86%93%E6%96%B0
       SearchIndexesResponse.from_hash(
@@ -75,7 +68,6 @@ module Tsumanne
       )
     end
 
-    sig { params(uri: URI, indexes: T.nilable(T::Array[String])).returns(RegisterThreadResponse) }
     def register_thread(uri, indexes: nil)
       # post, https://tsumanne.net/si/input.php?format=json&url=...&category=...
       RegisterThreadResponse.from_hash(
@@ -86,11 +78,6 @@ module Tsumanne
 
     private
 
-    sig do
-      params(paths: T.nilable(T::Array[String]),
-             query: T.nilable(T::Hash[Symbol, T.any(Integer, String, Symbol)]),
-             method: Symbol).returns(T.nilable(String))
-    end
     def fetch(paths: nil, query: nil, method: :get)
       uri = join_paths(BASE_URL, [@board_id] + (paths || []))
       query = URI.encode_www_form(query || {})
@@ -106,20 +93,15 @@ module Tsumanne
       end
     end
 
-    sig do
-      params(paths: T.nilable(T::Array[String]),
-             query: T.nilable(T::Hash[Symbol, T.any(Integer, String, Symbol)]),
-             method: Symbol).returns(T::Hash[String, T.untyped])
-    end
     def fetch_json(paths: nil, query: nil, method: :get)
       query ||= {}
-      json = fetch(paths:, query: query.merge({ format: :json }), method:)
-      JSON.parse(T.must(json))
+      JSON.parse(fetch(paths:, query: query.merge({ format: :json }), method:))
     end
 
-    sig { params(base: String, paths: T::Array[String]).returns(URI::Generic) }
-    def join_paths(base, *paths)
-      URI.parse(T.must(([base] + paths).reduce { |joined, path| File.join(joined, path) }))
+    # `File.join` takes every part at once. Folding the parts with `reduce` instead made Spinel
+    # refuse the build (https://github.com/matz/spinel/issues/15600).
+    def join_paths(base, paths)
+      URI.parse(File.join([base] + paths))
     end
   end
 end

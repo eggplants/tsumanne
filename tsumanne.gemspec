@@ -1,5 +1,3 @@
-# typed: false
-
 # frozen_string_literal: true
 
 require_relative "lib/tsumanne/version"
@@ -26,15 +24,12 @@ Gem::Specification.new do |spec|
   spec.files = Dir.chdir(__dir__) do
     `git ls-files -z`.split("\x0").reject do |f|
       (File.expand_path(f) == __FILE__) ||
-        f.start_with?(*%w[bin/ test/ spec/ features/ .git Gemfile])
+        f.start_with?(*%w[bin/ test/ spec/ features/ .git Gemfile main.rb])
     end
   end
   spec.bindir = "exe"
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
-
-  spec.add_dependency "optimist", "~> 3.2"
-  spec.add_dependency "sorbet-runtime", "~> 0.5"
 
   spec.add_development_dependency "mdl", "~> 0.12"
 
@@ -43,12 +38,8 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "simplecov", "~> 1.0"
   spec.add_development_dependency "simplecov_json_formatter", "~> 0.1"
 
-  spec.add_development_dependency "sorbet", "~> 0.5"
-  spec.add_development_dependency "tapioca", "~> 0.11"
-
   spec.add_development_dependency "rubocop", "~> 1.21"
   spec.add_development_dependency "rubocop-performance", "~> 1.19"
   spec.add_development_dependency "rubocop-rake", "~> 0.6"
   spec.add_development_dependency "rubocop-rspec", "~> 3.0"
-  spec.add_development_dependency "rubocop-sorbet", "~> 0.7"
 end

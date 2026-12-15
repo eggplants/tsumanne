@@ -1,4 +1,3 @@
-# typed: false
 # frozen_string_literal: true
 
 require "json"
@@ -37,10 +36,9 @@ RSpec.describe Tsumanne::CLI, :aggregate_failures do
       expect(stdout).to include(*described_class::COMMANDS.keys)
     end
 
-    # Optimist prefixes the usage line with the program name, which is `rspec` in here.
     it "describes a single command, with --help after it" do
       _status, stdout, _stderr = cli("threads", "--help")
-      expect(stdout).to include("[global options] threads [options]")
+      expect(stdout).to include("Usage: tsumanne [global options] threads [options]")
     end
   end
 

@@ -1,6 +1,7 @@
 [tools]
 "aqua:azu/dockerfile-pin" = "latest"
 claude = "latest"
+"github:eggplants/spinel-build" = "2026.11.29-6738-g2831521cd1"
 pinact = "latest"
 ruby = "latest"
 
@@ -9,13 +10,11 @@ description = "Install gem dependencies"
 run = "bundle install"
 
 [tasks.lint]
-description = "Run all linters and the type checker (no auto-fix)"
+description = "Run all linters (no auto-fix)"
 depends = ["install"]
 run = [
   "bundle exec rubocop",
   "bundle exec mdl -c .mdlrc $(git ls-files '*.md')",
-  "bundle exec srb tc",
-  "bundle exec tapioca check-shims",
 ]
 
 [tasks.test]
@@ -24,12 +23,9 @@ depends = ["install"]
 run = "bundle exec rspec"
 
 [tasks."lint:fix"]
-description = "Auto-fix what the linters and the type checker can fix"
+description = "Auto-fix what the linters can fix"
 depends = ["install"]
-run = [
-  "bundle exec rubocop --autocorrect-all",
-  "bundle exec srb tc --autocorrect",
-]
+run = "bundle exec rubocop --autocorrect-all"
 
 [tasks.pre-commit]
 description = "Auto-fix, then verify everything before committing"
@@ -40,3 +36,57 @@ run = ["mise run lint", "mise run test"]
 description = "Build and push the gem to RubyGems"
 depends = ["install"]
 run = "bundle exec rake release"
+
+[tasks.build]
+description = "Compile build/tsumanne with Spinel"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p build
+spinel main.rb -o build/tsumanne
+'''
+
+[tasks."test:native"]
+description = "Compare the Spinel binary with the gem's executable on MRI"
+depends = ["build"]
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+# Archived threads only: a listing can change between the two runs.
+while IFS= read -r args; do
+  for side in mri native; do
+    if [ "$side" = mri ]; then cmd=(ruby exe/tsumanne); else cmd=(./build/tsumanne); fi
+    status=0
+    # shellcheck disable=SC2086
+    "${cmd[@]}" $args > "$tmp/$side" 2>&1 </dev/null || status=$?
+    echo "status=$status" >> "$tmp/$side"
+  done
+  if ! cmp -s "$tmp/mri" "$tmp/native"; then
+    echo "tsumanne $args: the native binary differs from MRI" >&2
+    diff -u "$tmp/mri" "$tmp/native" | head -40 >&2
+    exit 1
+  fi
+done <<'CASES'
+
+--help
+--version
+bogus
+--bogus
+--board nope threads
+threads --help
+threads --page x
+thread
+thread not/a/path
+thread 129691
+thread 2010/05/05/129691
+thread 999999999
+search
+search https://img.2chan.net/b/res/86279902.htm
+indexes --help
+indexes --order x
+register --help
+CASES
+echo "native binary matches MRI"
+'''

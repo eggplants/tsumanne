@@ -1,23 +1,24 @@
-# typed: strict
 # frozen_string_literal: true
 
-require "sorbet-runtime"
-
 # Response of `GET /<board_id>/indexes.php`, a keyword search over the indexes.
-class SearchIndexesResponse < T::Struct
-  extend T::Sig
+#
+# `count` is `null` when listing every index instead of searching for one.
+class SearchIndexesResponse < Data.define(:success, :messages, :count, :lastpage, :tags)
+  # A single index (category) tag matched by the search. Only some boards report its `count`,
+  # the number of threads filed under it.
+  Tag = Data.define(:tag, :count) do
+    def self.from_hash(hash)
+      new(tag: hash.fetch("tag"), count: hash["count"])
+    end
 
-  # A single index (category) tag matched by the search.
-  class Tag < T::Struct
-    extend T::Sig
-
-    const :tag, String
+    # The fields in the order they are declared, leaving out the absent ones.
+    def serialize = to_h.transform_keys(&:to_s).compact
   end
 
-  const :success, T::Boolean
-  const :messages, T.nilable(T::Array[String])
-  # `null` when listing every index instead of searching for one.
-  const :count, T.nilable(Integer)
-  const :lastpage, Integer
-  const :tags, T::Array[Tag]
+  def self.from_hash(hash)
+    new(success: hash.fetch("success"), messages: hash["messages"], count: hash["count"],
+        lastpage: hash.fetch("lastpage"), tags: hash.fetch("tags").map { |tag| Tag.from_hash(tag) })
+  end
+
+  def serialize = to_h.transform_keys(&:to_s).merge("tags" => tags.map(&:serialize)).compact
 end

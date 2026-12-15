@@ -11,3 +11,6 @@
 .rspec_status
 
 .swp
+
+# Spinel output
+/build/

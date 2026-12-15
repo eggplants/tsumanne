@@ -70,9 +70,9 @@ jobs:
 
   binary:
     needs: release
-    name: binary (${{ matrix.platform }})
+    name: binary (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
-    continue-on-error: false
+    timeout-minutes: 30
     permissions:
       contents: write
     strategy:
@@ -80,90 +80,100 @@ jobs:
       matrix:
         include:
         - os: ubuntu-latest
-          platform: linux-gnu-x86_64
-          format: limnifs
+          target: linux_amd64
         - os: ubuntu-24.04-arm
-          platform: linux-gnu-arm64
-          format: limnifs
+          target: linux_arm64
         - os: macos-latest
-          platform: macos-arm64
-          format: limnifs
+          target: darwin_arm64
         - os: macos-15-intel
-          platform: macos-x86_64
-          format: limnifs
-        - os: windows-latest
-          platform: windows-x86_64
-          suffix: .exe
-          format: dwarfs
-
-    env:
-      TEBAKO_VERSION: v2.8.103
-      TEBAKO_RUBY: 4.0.9
-      TEBAKO_RUNTIME: 0.17.23
+          target: darwin_amd64
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+    - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+    # spinel-build's macOS spinel links `-lssl` against the Homebrew openssl@3 it was built with.
+    - if: runner.os == 'macOS'
+      run: brew install openssl@3
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: 1
+        HOMEBREW_NO_INSTALL_UPGRADE: 1
+    - run: mise run test:native
+
+    - name: Package the executable
+      run: |
+        set -euo pipefail
+        version=$(./build/tsumanne --version | cut -d' ' -f2)
+        archive="tsumanne_${version}_${{ matrix.target }}"
+        mkdir -p "dist/${archive}"
+        cp build/tsumanne LICENSE.txt README.md "dist/${archive}/"
+        strip "dist/${archive}/tsumanne"
+        "dist/${archive}/tsumanne" --version
+        # The libraries a user's machine has to provide, OpenSSL among them.
+        if command -v ldd >/dev/null; then ldd "dist/${archive}/tsumanne"; else otool -L "dist/${archive}/tsumanne"; fi
+        tar -czf "dist/${archive}.tar.gz" -C "dist/${archive}" tsumanne LICENSE.txt README.md
+
+    - name: Attach the executable to the release
+      if: github.ref_type == 'tag'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz --clobber
+
+  binary-windows:
+    # Spinel's native Windows port is best effort (docs/windows.md in Spinel), and so is this build:
+    # when it fails, the release goes out without it.
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+    - run: git config --global core.autocrlf false
+      shell: bash
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
       with:
-        ruby-version: ${{ env.TEBAKO_RUBY }}
+        install_args: github:eggplants/spinel-build
+    # spinel.exe compiles with UCRT64's gcc, as Spinel's Windows build does, and links UCRT64's OpenSSL.
+    - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+      with:
+        msystem: UCRT64
+        update: false
+        path-type: inherit
+        install: >-
+          zip
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-openssl
+          mingw-w64-ucrt-x86_64-pkgconf
 
-    - name: Install tebako
-      if: runner.os != 'Windows'
+    - name: Build the executable
       run: |
-        curl -fsSL https://tebako.org/install.sh | sh -s -- "$TEBAKO_VERSION"
-        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-    - name: Install tebako (Windows)
-      if: runner.os == 'Windows'
-      shell: bash
-      run: |
-        base="https://github.com/tamatebako/tebako/releases/download/${TEBAKO_VERSION}"
-        mkdir -p "$HOME/.local/bin"
-        for binary in tebako tebako-bootstrap; do
-          curl -fsSL -o "$HOME/.local/bin/${binary}.exe" \
-            "${base}/${binary}-${TEBAKO_VERSION#v}-windows-ucrt64.exe"
-        done
-        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        set -euo pipefail
+        mkdir -p build
+        spinel main.rb -o build/tsumanne.exe
+        ./build/tsumanne.exe --version
 
-    - name: Stage the application root
-      shell: bash
+    - name: Package the executable
       run: |
-        mkdir -p stage dist
-        cp -R lib exe stage/
-        ruby -e '
-          spec = Gem::Specification.load("tsumanne.gemspec")
-          gems = spec.runtime_dependencies.map do |dep|
-            "gem #{dep.name.inspect}, #{dep.requirement.as_list.map(&:inspect).join(", ")}"
-          end
-          File.write("stage/Gemfile", ["source #{"https://rubygems.org".inspect}", *gems, ""].join("\n"))
-        '
-        cat stage/Gemfile
-
-    - name: Press the executable
-      shell: bash
-      run: |
-        if [ "$RUNNER_OS" = Windows ]; then
-          export MAKE=nmake
-        fi
-        tebako press \
-          --root=stage \
-          --entry-point=exe/tsumanne \
-          --Ruby="$TEBAKO_RUBY" \
-          --tebako-version="$TEBAKO_RUNTIME" \
-          --mode=self-contained \
-          --format="${{ matrix.format }}" \
-          --output="dist/tsumanne-${GITHUB_REF_NAME#v}-${{ matrix.platform }}" \
-          --quiet-notices
-
-    - name: Smoke-test the executable
-      shell: bash
-      run: |
-        binary="dist/tsumanne-${GITHUB_REF_NAME#v}-${{ matrix.platform }}${{ matrix.suffix }}"
-        chmod +x "$binary"
-        "./$binary" --version
+        set -euo pipefail
+        version=$(./build/tsumanne.exe --version | tr -d '\r' | cut -d' ' -f2)
+        archive="tsumanne_${version}_windows_amd64"
+        mkdir -p "dist/${archive}"
+        cp build/tsumanne.exe LICENSE.txt README.md "dist/${archive}/"
+        strip "dist/${archive}/tsumanne.exe"
+        # Ship the UCRT64 DLLs it links (OpenSSL's among them) next to it.
+        ldd "dist/${archive}/tsumanne.exe"
+        ldd "dist/${archive}/tsumanne.exe" | awk '$3 ~ /^\/ucrt64\// { print $3 }' | xargs -r -I{} cp {} "dist/${archive}/"
+        "dist/${archive}/tsumanne.exe" --version
+        (cd "dist/${archive}" && zip -q "../${archive}.zip" ./*)
 
     - name: Attach the executable to the release
       if: github.ref_type == 'tag'
       shell: bash
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+      run: gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber

@@ -13,12 +13,19 @@ API Wrapper for tsumanne.net
 ## Installation
 
 ```bash
-# mise
+# mise: a native binary, compiled with Spinel
 mise use github:eggplants/tsumanne
+
+# mise: compiled with Spinel on your machine
+MISE_EXPERIMENTAL=1 mise use spinel:eggplants/tsumanne
 
 # gem
 gem install tsumanne
 ```
+
+The native binaries link the system's OpenSSL: the Linux ones need OpenSSL 3 (`libssl.so.3`),
+the macOS ones Homebrew's `openssl@3`.
+Where that does not hold, compile it on your machine with `spinel:` or install the gem.
 
 ## Usage
 
@@ -61,11 +68,16 @@ tsumanne register https://may.2chan.net/b/res/1234567890.htm
 ## Development
 
 ```bash
-# install dependencies
-bundle
+# install the tools and the gem dependencies
+mise install
+mise run install
 
-# check code with linter / formatter && run tests
-rake
+# lint and test
+mise run lint
+mise run test
+
+# compile build/tsumanne with Spinel, and compare it with the gem on MRI
+mise run test:native
 ```
 
 ## Contributing

@@ -1,23 +1,21 @@
-# typed: strict
 # frozen_string_literal: true
 
-require "sorbet-runtime"
-
 # Response of `GET /<board_id>/indexes.php?sbmt=URL`, a lookup of archived threads by their source URI.
-class SearchThreadFromUriResponse < T::Struct
-  extend T::Sig
+class SearchThreadFromUriResponse < Data.define(:success, :logs, :messages)
+  # An archived thread whose source URI matched the query. `url` holds a URI, as a string.
+  Log = Data.define(:id, :url, :path, :category) do
+    def self.from_hash(hash)
+      new(id: hash.fetch("id"), url: hash.fetch("url"), path: hash.fetch("path"), category: hash.fetch("category"))
+    end
 
-  # An archived thread whose source URI matched the query.
-  class Log < T::Struct
-    extend T::Sig
-
-    const :id, Integer
-    const :url, String # URI
-    const :path, String
-    const :category, T::Array[String]
+    def serialize = to_h.transform_keys(&:to_s).compact
   end
 
-  const :success, T::Boolean
-  const :logs, T::Array[Log]
-  const :messages, T.nilable(T::Array[String])
+  def self.from_hash(hash)
+    new(success: hash.fetch("success"), logs: hash.fetch("logs").map { |log| Log.from_hash(log) },
+        messages: hash["messages"])
+  end
+
+  # The fields in the order they are declared, leaving out the absent ones.
+  def serialize = to_h.transform_keys(&:to_s).merge("logs" => logs.map(&:serialize)).compact
 end
