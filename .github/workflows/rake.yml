@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Drop the tools mise.toml marks as local-only
+      run: sed -i '/# \[skip ci\]/d' mise.toml
     - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
     - run: mise run install
     - run: mise run lint
@@ -23,6 +25,8 @@ jobs:
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - name: Drop the tools mise.toml marks as local-only
+      run: sed -i '/# \[skip ci\]/d' mise.toml
     - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
     # Builds the binary with Spinel, as the release does, and compares it with the gem on MRI.
     - run: mise run test:native

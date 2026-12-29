@@ -1,9 +1,12 @@
 [tools]
-"aqua:azu/dockerfile-pin" = "latest"
-claude = "latest"
+"aqua:azu/dockerfile-pin" = "1.7.0"
+claude = "2.1.354"
 "github:eggplants/spinel-build" = "2026.11.29-6738-g2831521cd1"
-pinact = "latest"
-ruby = "latest"
+node = "26.15.1" # [skip ci]
+# https://github.com/yarnpkg/berry/issues/7182
+"npm:renovate" = { version = "45.47.1", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] } # [skip ci]
+pinact = "5.0.2"
+ruby = "4.0.10"
 
 [tasks.install]
 description = "Install gem dependencies"
@@ -90,3 +93,13 @@ register --help
 CASES
 echo "native binary matches MRI"
 '''
+
+[tasks.renovate-validate]
+description = "Validate .github/renovate.json"
+run = "renovate-config-validator --strict"
+env = { RENOVATE_X_IGNORE_RE2 = "true" }
+
+[tasks.renovate-dry-run]
+description = "Report what Renovate would raise, changing nothing"
+run = "renovate --platform=local --report-type=logging"
+env = { RENOVATE_X_IGNORE_RE2 = "true" }
