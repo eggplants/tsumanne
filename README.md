@@ -53,7 +53,7 @@ The board to talk to is a global option, so it comes before the command:
 tsumanne --board may threads --page 2
 
 # save an archived thread
-tsumanne thread 1234567890 > thread.mht
+tsumanne thread 1234567890 > thread.html
 
 # look up which archive a thread ended up in
 tsumanne search https://may.2chan.net/b/res/1234567890.htm

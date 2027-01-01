@@ -30,18 +30,19 @@ module Tsumanne
       GetThreadsResponse.from_hash(fetch_json(paths: [index, page.to_s]))
     end
 
-    # Returns the merged HTML export of an archived thread, as served by the site (Shift_JIS encoded).
+    # Returns the HTML document of an archived thread, as served by the site (Shift_JIS encoded).
     #
-    # `mht.php` used to answer with JSON pointing at a gzipped MHTML file; it now redirects straight
-    # to a single self-contained HTML document, so no MHTML parsing is involved anymore.
+    # `mht.php` used to answer with a merged export of the thread. The site now builds that export in
+    # the browser, from the list of the thread's files that `zip.php` answers with. This returns the
+    # first of them: the document itself, which refers to its images instead of embedding them.
     def get_thread_mht(thread_id)
-      # https://tsumanne.net/si/mht.php?id=129691 -> 302 ./mhttmp/86279902.html
-      uri = join_paths(BASE_URL, [@board_id, "mht.php"])
+      # https://tsumanne.net/si/zip.php?id=129691 -> ["data/2010/05/05/129691/index.html", ...]
+      uri = join_paths(BASE_URL, [@board_id, "zip.php"])
       uri.query = URI.encode_www_form({ id: thread_id })
       res = Net::HTTP.get_response(uri)
-      raise Error, "thread #{thread_id} is not archived (HTTP #{res.code})" unless res.is_a?(Net::HTTPRedirection)
+      raise Error, "thread #{thread_id} is not archived (HTTP #{res.code})" unless res.is_a?(Net::HTTPSuccess)
 
-      Net::HTTP.get(URI.join(uri, res["location"]))
+      Net::HTTP.get(URI.join(uri, JSON.parse(res.body).first))
     end
 
     # Returns nil when `thread_path` is not of the form `YYYY/MM/DD/<thread id>`.
