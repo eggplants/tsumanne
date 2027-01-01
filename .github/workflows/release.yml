@@ -18,7 +18,7 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Drop the tools mise.toml marks as local-only
       run: sed -i '/# \[skip ci\]/d' mise.toml
-    - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+    - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
     - run: mise run install
     - run: mise run lint
     - run: mise run test
@@ -94,7 +94,7 @@ jobs:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Drop the tools mise.toml marks as local-only
       run: sed -i.bak '/# \[skip ci\]/d' mise.toml && rm mise.toml.bak
-    - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+    - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
     # spinel-build's macOS spinel links `-lssl` against the Homebrew openssl@3 it was built with.
     - if: runner.os == 'macOS'
       run: brew install openssl@3
@@ -142,11 +142,11 @@ jobs:
     - name: Drop the tools mise.toml marks as local-only
       run: sed -i '/# \[skip ci\]/d' mise.toml
       shell: bash
-    - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+    - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
       with:
         install_args: github:eggplants/spinel-build
     # spinel.exe compiles with UCRT64's gcc, as Spinel's Windows build does, and links UCRT64's OpenSSL.
-    - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+    - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
       with:
         msystem: UCRT64
         update: false
