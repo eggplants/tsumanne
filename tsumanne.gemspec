@@ -32,7 +32,7 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   # https://github.com/segiddins/protobug/issues/333
-  spec.add_development_dependency "json", "< 3"
+  spec.add_development_dependency "json", "< 4"
   spec.add_development_dependency "mdl", "~> 0.12"
 
   spec.add_development_dependency "rake", "~> 13.0"
