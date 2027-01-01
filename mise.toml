@@ -1,7 +1,5 @@
 [tools]
-"aqua:azu/dockerfile-pin" = "1.7.0"
 "github:eggplants/spinel-build" = "2026.12.22"
-pinact = "5.0.2"
 ruby = "4.1.0"
 
 [tasks.install]
